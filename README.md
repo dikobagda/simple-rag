@@ -41,10 +41,14 @@ NVIDIA Nemotron LLM ← Prompt (Context + Question) ← Retriever (Top-k chunks)
                   │
                   ▼
         ┌──────────────────────┐      ┌────────────────────────────┐
-        │   User Question      │─────▶│   Retriever (top-k=4)      │
-        └──────────────────────┘      └────────────────────────────┘
-                                              │
-                                              ▼
+        │   User Question      │─────▶│   Hybrid Retriever         │
+        └──────────────────────┘      │   (BaseRetriever)          │
+                                      │   ├─▶ Dense: FAISS (k=4)   │
+                                      │   ├─▶ Sparse: BM25 (k=4)   │
+                                      │   └─▶ Fuse: RRF (top-k=4)  │
+                                      └──────────┬─────────────────┘
+                                                 │
+                                                 ▼
                                     ┌─────────────────────┐
                                     │   Prompt Template   │
                                     │ (Context + Question)│
