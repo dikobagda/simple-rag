@@ -106,6 +106,7 @@ NVIDIA's embedding API models are not available on all accounts (returning 404/4
 t-rags/
 ├── main.py      # RAG system entry point
 ├── requirements.txt
+├── .gitignore   # Excludes __pycache__, .env, etc.
 └── README.md
 ```
 
@@ -134,6 +135,20 @@ Run the interactive RAG system:
 ```bash
 python3 main.py
 ```
+
+### Configuration
+
+Edit constants in `main.py` to customize behavior:
+
+| Constant | Default | Description |
+|----------|---------|-------------|
+| `PDF_URL` | `https://arxiv.org/pdf/2408.09869` | Source PDF URL |
+| `chunk_size` | `1000` | Characters per text chunk |
+| `chunk_overlap` | `100` | Overlap between adjacent chunks |
+| `dense_k` / `sparse_k` | `4` | Top-k results from each retriever |
+| `top_k` | `4` | Final chunks passed to the LLM after RRF |
+| `rrf_k` | `60` | RRF smoothing constant |
+| LLM model | `nvidia/nemotron-3.5-super-vl-120b-a12b` | NVIDIA chat model |
 
 ### Example session
 
@@ -175,6 +190,16 @@ Type `exit` or `quit` to stop. Press `Ctrl-C` or `Ctrl-D` to interrupt.
 
 - The PDF URL is hardcoded in `main.py` as `PDF_URL`. Edit this constant to change the source document.
 - The LLM model is `nvidia/nemotron-3.5-super-vl-120b-a12b`. You can change it in `build_rag_chain()`.
+- Never commit your `NVIDIA_API_KEY` to version control. Set it as an environment variable only.
+
+## Troubleshooting
+
+| Issue | Cause | Fix |
+|-------|-------|-----|
+| `NVIDIA_API_KEY` warning | API key not set | `export NVIDIA_API_KEY=your-key` |
+| `ModuleNotFoundError` | Missing dependencies | `pip3 install -r requirements.txt` |
+| LLM returns generic answer | Poor retrieval | Increase `dense_k`/`sparse_k` or check PDF text extraction |
+| Slow first run | Model download / warmup | Subsequent runs are faster |
 
 ## License
 
