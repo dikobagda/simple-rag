@@ -70,21 +70,33 @@ NVIDIA Nemotron LLM ← Prompt (Context + Question) ← Retriever (Top-k chunks)
 | PDF Loader | `PyPDFLoader` | Loads text from the arXiv PDF URL |
 | Text Splitting | `RecursiveCharacterTextSplitter` | Splits pages into 1000-char chunks with 100-char overlap |
 | Embeddings | Custom `TfidfEmbeddings` (scikit-learn) | Converts text chunks into numerical vectors |
-| Vector Store | `FAISS` | Stores chunk embeddings for fast similarity search |
-| Retriever | FAISS retriever (top-k=4) | Finds the most relevant chunks for a question |
+| Vector Store | `FAISS` | Dense vector similarity search |
+| Sparse Index | `BM25` (custom, numpy) | Keyword-based sparse retrieval |
+| Fusion | `Reciprocal Rank Fusion (RRF)` | Combines dense + sparse ranked results |
+| Retriever | `HybridRetriever` (BaseRetriever) | Dense + sparse → RRF → top-k chunks |
 | Prompt | `ChatPromptTemplate` | Combines retrieved context with the user question |
 | LLM | NVIDIA `nvidia/nemotron-3.5-super-vl-120b-a12b` | Generates the final answer grounded in context |
 | RAG Chain | LangChain LCEL | Wires retriever → prompt → LLM → output parser |
 
+### Hybrid Retrieval Architecture
+
+The system uses **hybrid search** — combining two retrieval strategies and fusing them with Reciprocal Rank Fusion:
+
+1. **Dense retrieval** — FAISS similarity search over TF-IDF embeddings (captures semantic meaning)
+2. **Sparse retrieval** — BM25 keyword search over raw text (captures exact term matches)
+3. **RRF fusion** — For each document, score = Σ 1 / (k + rank) across both systems; top-k results are passed to the LLM
+
+This improves recall over either method alone: dense finds semantically related chunks, while sparse finds chunks containing exact query terms.
+
 ### Why TF-IDF Embeddings?
 
-NVIDIA's embedding API models are not available on all accounts (returning 404/410 errors). The system uses local scikit-learn TF-IDF embeddings for retrieval while still using NVIDIA Nemotron as the LLM for generation.
+NVIDIA's embedding API models are not available on all accounts (returning 404/410 errors). The system uses local scikit-learn TF-IDF embeddings for dense retrieval while still using NVIDIA Nemotron as the LLM for generation.
 
 ## Features
 
 - Loads a PDF from a hardcoded URL (`https://arxiv.org/pdf/2408.09869` — the Docling paper)
 - Splits text into overlapping chunks
-- Embeds chunks and stores them in a **FAISS** vector store
+- **Hybrid retrieval**: dense FAISS + sparse BM25 fused with Reciprocal Rank Fusion
 - Answers questions using **NVIDIA Nemotron** LLM via RAG
 - Interactive CLI: type questions at the `>` prompt
 
@@ -128,16 +140,20 @@ python3 main.py
 ```
 Loaded 9 pages from https://arxiv.org/pdf/2408.09869
 Split into 58 chunks
-Vector store built successfully
+Dense vector store (FAISS) built successfully
+Sparse index (BM25) built successfully
 
-RAG system ready. Ask questions about the paper.
+Hybrid RAG system ready (dense FAISS + sparse BM25 + RRF).
+Ask questions about the paper.
 Type 'exit' to quit.
 
 > What is the main contribution of this paper?
 
-Based on the provided context, the paper introduces Docling, an open-source
-document conversion framework released under the MIT license. Its central
-contribution is a fully customizable model pipeline...
+Based on the provided context, the paper introduces **Docling**, an open-source
+document conversion toolkit featuring a fully customizable model pipeline. Users
+can subclass the abstract `BaseModelPipeline` class (or clone the default
+pipeline) to fully customize the chain of models, add or replace models, and
+introduce additional pipeline configuration parameters.
 
 > What models are evaluated in the paper?
 
@@ -148,21 +164,6 @@ dataset using mean average precision (mAP@0.5–0.95).
 ```
 
 Type `exit` or `quit` to stop. Press `Ctrl-C` or `Ctrl-D` to interrupt.
-
-## How It Works
-
-| Component | Technology |
-|-----------|-----------|
-| PDF Loader | `PyPDFLoader` |
-| Text Splitting | `RecursiveCharacterTextSplitter` |
-| Embeddings | Custom `TfidfEmbeddings` (scikit-learn TF-IDF) |
-| Vector Store | `FAISS` |
-| LLM | NVIDIA `nvidia/nemotron-3.5-super-vl-120b-a12b` via `ChatNVIDIA` |
-| RAG Chain | LangChain LCEL (`retriever → prompt → LLM → parser`) |
-
-### Why TF-IDF embeddings?
-
-NVIDIA's embedding API models are not available on all accounts (returning 404/410 errors). The system falls back to local scikit-learn TF-IDF embeddings for retrieval while still using NVIDIA Nemotron as the LLM for generation.
 
 ## Requirements
 
